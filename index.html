@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="css/styles.css?v=1f7391a5">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Barlow:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>#screen-recovery.active {display:flex}</style>
 </head>
 <body>
 
@@ -36,12 +37,28 @@
       </div>
 
       <button class="btn-auth" id="btn-login">Sign In</button>
-      <div class="auth-error" id="login-error"></div>
+      <div class="auth-error" role="alert" id="login-error"></div>
+      <button type="button" class="btn" id="forgot-password">Forgot password?</button>
+      <div class="auth-link" role="status" id="reset-status"></div>
       <div class="auth-link">
         Don't have an account?
         <span onclick="showScreen('screen-register')">Create one</span>
       </div>
     </div>
+  </div>
+</div>
+
+<div id="screen-recovery" class="screen">
+  <div class="auth-wrap">
+    <form class="auth-card" id="recover-password">
+      <div class="auth-appname">Choose a new password</div>
+      <div class="field-group"><label for="new-password">New password (at least 12 characters)</label>
+        <input id="new-password" type="password" class="field-input" autocomplete="new-password" required minlength="12"></div>
+      <div class="field-group"><label for="confirm-password">Confirm password</label>
+        <input id="confirm-password" type="password" class="field-input" autocomplete="new-password" required minlength="12"></div>
+      <button class="btn-auth" type="submit">Update password</button>
+      <div id="recovery-error" role="alert" class="auth-error"></div>
+    </form>
   </div>
 </div>
 
@@ -203,7 +220,7 @@
 ============================================================ -->
 <script type="module">
   import { initAuth, login, logout, register, getProfile, isAdmin } from './js/auth.js';
-  import { getOnlineStatus } from './js/supabase.js';
+  import { getOnlineStatus, supabase } from './js/supabase.js';
 
   // ── SCREEN MANAGEMENT ──────────────────────────────────────
   window.showScreen = function(id) {
@@ -374,7 +391,60 @@
   }
 
   // ── INIT ───────────────────────────────────────────────────
+  const forgot=document.getElementById('forgot-password');
+  forgot.onclick=async()=>{
+    const input=document.getElementById('login-email');
+    const status=document.getElementById('reset-status');
+    document.getElementById('login-error').textContent='';
+    if(!input.value.trim()||!input.checkValidity()||!input.value.includes('@')){status.textContent='Enter your email address above first.';input.focus();return;}
+    forgot.disabled=true;
+    try{
+      const {error}=await supabase.auth.resetPasswordForEmail(input.value.trim(),{redirectTo:location.origin+'/'});
+      if(error)throw error;
+      status.textContent='If the account exists, check your inbox for a password reset link.';
+    }catch{status.textContent='Unable to request a reset. Please wait and try again.';}
+    finally{forgot.disabled=false;}
+  };
+
+  async function startRecovery(params){
+    const {data:{session}}=await supabase.auth.getSession();
+    history.replaceState(null,'',location.pathname);
+    if(!session || session.access_token!==params.get('access_token')){
+      document.getElementById('login-error').textContent='Reset link expired or invalid. Request another link.';
+      return;
+    }
+    showScreen('screen-recovery');
+    const form=document.getElementById('recover-password');
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      const message=document.getElementById('recovery-error');
+      const password=document.getElementById('new-password').value;
+      if(password!==document.getElementById('confirm-password').value){message.textContent='Passwords do not match.';return;}
+      const submit=form.querySelector('button');
+      submit.disabled=true;
+      try{
+        const current=await supabase.auth.getSession();
+        if(current.data.session?.user.id!==session.user.id)throw Error();
+        const {error}=await supabase.auth.updateUser({password});
+        if(error)throw error;
+        form.reset();
+        const result=await supabase.auth.signOut();
+        if(result.error){message.textContent='Password changed. Close this window and sign out on your devices.';return;}
+        location.replace(location.pathname+'?password-updated=1');
+      }catch{message.textContent='Could not update password. Check your password or request another reset link.';submit.disabled=false;}
+    };
+  }
+
   async function init() {
+    const params=new URLSearchParams(location.hash.slice(1));
+    if(params.get('type')==='recovery'||params.get('error_code')==='otp_expired'){
+      await startRecovery(params);
+      return;
+    }
+    if(new URLSearchParams(location.search).has('password-updated')){
+      history.replaceState(null,'',location.pathname);
+      document.getElementById('reset-status').textContent='Password updated. Sign in with your new password.';
+    }
     const alreadyLoggedIn = await initAuth();
 
     if (alreadyLoggedIn) {
