@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0d1b3e">
+<title>Proposal — Visual Affect</title>
+<style>
+  :root{
+    --navy:#0d1b3e; --accent:#1a3a5c; --blue:#2563eb;
+    --text:#111827; --muted:#6b7280; --border:#d1d5db; --bg:#f4f5f7;
+    --ok:#166534; --ok-bg:#f0fdf4; --warn:#92400e; --warn-bg:#fffbeb; --danger:#991b1b; --danger-bg:#fef2f2;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
+  .hero{background:var(--navy);color:#fff;padding:28px 20px}
+  .hero-inner{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:16px}
+  .hero img{max-height:44px;max-width:100%;width:auto}
+  @media(max-width:560px){.hero-inner{flex-direction:column;gap:4px}.hero .brand{display:none}}
+  .card{overflow-wrap:anywhere}
+  label{display:block;margin-top:16px;font-size:14px}
+  #signer-name{display:block;width:100%;margin-top:6px;padding:12px;font:inherit;font-size:16px;border:1px solid var(--border);border-radius:8px}
+  #accept-terms{width:20px;height:20px;vertical-align:middle;margin-right:6px}
+  .hero .brand{font-weight:800;letter-spacing:2px;font-size:15px}
+  .hero .sub{font-size:12px;opacity:.75}
+  .wrap{max-width:760px;margin:0 auto;padding:24px 20px 60px}
+  .card{background:#fff;border:1px solid var(--border);border-radius:12px;padding:24px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  .status{display:inline-block;font-size:12px;font-weight:700;padding:4px 12px;border-radius:999px;margin-bottom:12px}
+  .st-sent{background:#eff6ff;color:var(--blue)}
+  .st-approved{background:var(--ok-bg);color:var(--ok)}
+  .st-changes_requested{background:var(--warn-bg);color:var(--warn)}
+  .st-cancelled{background:var(--danger-bg);color:var(--danger)}
+  .st-draft{background:#f3f4f6;color:var(--muted)}
+  h1{font-size:24px;margin-bottom:4px}
+  .meta{color:var(--muted);font-size:13px;margin-bottom:4px}
+  .group{margin-top:20px}
+  .group-name{background:#f1f5f9;border-radius:8px;padding:8px 12px;font-weight:700;font-size:14px;margin-bottom:8px}
+  .pkg{font-style:italic;color:#4b5563;font-size:13px;margin:10px 0 4px}
+  .item{display:flex;justify-content:space-between;gap:12px;padding:7px 4px;border-bottom:1px solid #f3f4f6;font-size:14px}
+  .item .qty{color:var(--muted);white-space:nowrap}
+  .item .amt{font-weight:600;white-space:nowrap}
+  .totals{margin-top:16px;border-top:2px solid var(--border);padding-top:12px}
+  .trow{display:flex;justify-content:space-between;font-size:14px;padding:3px 0}
+  .trow.grand{font-size:18px;font-weight:800;margin-top:6px}
+  .terms{margin-top:16px;font-size:13px;color:#4b5563;white-space:pre-wrap}
+  .terms h3{font-size:13px;color:var(--text);margin-bottom:6px}
+  .actions{display:flex;gap:12px;margin-top:20px;flex-wrap:wrap}
+  .btn{flex:1;min-width:200px;padding:14px 20px;border:none;border-radius:10px;font-size:16px;font-weight:700;cursor:pointer}
+  .btn-approve{background:var(--ok);color:#fff}
+  .btn-approve:hover{background:#14532d}
+  .btn-decline{background:#fff;color:var(--danger);border:2px solid var(--danger)}
+  .btn-decline:hover{background:var(--danger-bg)}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .center{text-align:center;padding:60px 20px}
+  .center .big{font-size:48px;margin-bottom:12px}
+  .spinner{width:36px;height:36px;border:4px solid var(--border);border-top-color:var(--blue);border-radius:50%;margin:0 auto 16px;animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .note{font-size:13px;color:var(--muted);margin-top:16px;text-align:center}
+  .err{background:var(--danger-bg);color:var(--danger);border:1px solid #fca5a5;border-radius:8px;padding:12px;margin-top:12px;font-size:14px}
+</style>
+</head>
+<body>
+<div class="hero">
+  <div class="hero-inner">
+    <img src="assets/logo-white.png" alt="Visual Affect" onerror="this.style.display='none'">
+    <div><div class="brand">VISUAL AFFECT</div><div class="sub">LED Video Walls</div></div>
+  </div>
+</div>
+<div class="wrap" id="app">
+  <div class="center"><div class="spinner"></div><div>Loading proposal…</div></div>
+</div>
+
+<script type="module">
+import { supabase } from './js/supabase.js';
+
+const app = document.getElementById('app');
+const token = new URLSearchParams(location.search).get('token');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = n => '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+const STATUS_LABEL = { draft:'Draft', sent:'Sent', changes_requested:'Changes Requested', approved:'Approved', invoice:'Invoice', deposit_pending:'Deposit Pending', paid:'Paid', cancelled:'Cancelled' };
+function invalidState() {
+  app.innerHTML = `<div class="card"><div class="center">
+    <div class="big">🔗</div>
+    <h1>Link not valid</h1>
+    <p class="meta">This proposal link is invalid, has expired, or the proposal is no longer shareable.<br>Please contact Visual Affect for a fresh link.</p>
+  </div></div>`;
+}
+
+function renderProposal(p) {
+  const details=p.document_details||{};
+  const groups = Array.isArray(p.proposal_groups) ? p.proposal_groups : [];
+  let itemsHtml = '';
+  groups.forEach(g => {
+    itemsHtml += `<div class="group"><div class="group-name">${esc(g.name)}</div>`;
+    (g.packages || []).forEach(pkg => {
+      itemsHtml += `<div class="pkg">Package: ${esc(pkg.name)}</div>`;
+      (pkg.items || []).forEach(it => {
+        itemsHtml += `<div class="item"><span>${esc(it.qty ?? 1)}× ${esc(it.name)}${p.tax_rate && it.taxable===false?' (not taxed)':''}</span><span class="amt">${money(it.line_total ?? (it.qty ?? 1) * (it.unit_price || 0))}</span></div>`;
+      });
+    });
+    (g.items || []).forEach(it => {
+      itemsHtml += `<div class="item"><span>${esc(it.qty ?? 1)}× ${esc(it.name)}${p.tax_rate && it.taxable===false?' (not taxed)':''}</span><span class="amt">${money(it.line_total ?? (it.qty ?? 1) * (it.unit_price || 0))}</span></div>`;
+    });
+    itemsHtml += `</div>`;
+  });
+
+  // The server projects canonical customer line items, including labor.
+  if(!groups.length && Array.isArray(p.line_items)) itemsHtml=p.line_items.map(it=>`<div class="item"><span>${esc(it.qty ?? 1)}× ${esc(it.name || it.description || 'Item')}</span><span class="amt">${money((it.qty ?? 1)*(it.unit_price || 0))}</span></div>`).join('');
+
+  app.innerHTML = `
+    <div class="card">
+      <span class="status st-${esc(p.status || 'draft')}">${esc(STATUS_LABEL[p.status] || p.status || 'Proposal')}</span>
+      <h1>${esc(p.title || 'Proposal')}</h1>
+      ${p.client_name ? `<div class="meta">Prepared for ${esc(p.client_name)}</div>` : ''}
+      ${p.created_at ? `<div class="meta">Date: ${new Date(p.created_at).toLocaleDateString()}</div>` : ''}
+      ${p.jobsite_address ? `<div class="meta">Jobsite: ${esc(p.jobsite_address)}</div>` : ''}
+      <p class="meta">Revision ${esc(p.quote_revision)} · Issued ${esc(details.issue_date)} · Valid through ${esc(details.valid_until)}</p>
+      <section class="terms"><h3>Included scope</h3>${esc(p.scope_notes)}</section>
+      ${(p.wall_specs||[]).map(w=>w.kind==='trailer'?`<p class="meta">${esc(w.qty)} × LED trailer · ${esc(w.tech_hours)} technician hours each</p>`:`<p class="meta">${esc(w.qty)} × ${esc(w.product_name||'LED wall')} · ${esc(w.built_width_mm)} × ${esc(w.built_height_mm)} mm · ${esc(w.pixel_width)} × ${esc(w.pixel_height)} px</p>`).join('')}
+      <section class="terms"><h3>Schedule</h3>Load-in ${esc(p.schedule?.loadIn?.date)} ${esc(p.schedule?.loadIn?.time)}
+${(p.schedule?.showDays||[]).map(d=>`Show ${esc(d.date)} · ${esc(d.startTime)}–${esc(d.endTime)}`).join('\n')}
+Load-out ${esc(p.schedule?.loadOut?.date)} ${esc(p.schedule?.loadOut?.time)}</section>
+      <section class="terms"><h3>Client responsibilities</h3>Power · ${esc(details.client_power)}
+Access · ${esc(details.client_access)}
+Content due ${esc(details.content_deadline)}</section>
+      ${itemsHtml}
+      <div class="totals">
+        <div class="trow"><span>Subtotal</span><span>${money(p.subtotal)}</span></div>
+        ${p.tax_rate && p.taxable_amount!=null?`<div class="trow"><span>Taxable amount</span><span>${money(p.taxable_amount)}</span></div>`:''}
+        <div class="trow"><span>Tax (${esc(p.tax_rate || 0)}%)</span><span>${money(p.tax_amount)}</span></div>
+        <div class="trow grand"><span>Total</span><span>${money(p.total)}</span></div>
+        <div class="trow"><span>Deposit (${esc(p.deposit_pct ?? 50)}%)</span><span>${money(p.deposit_amount)}</span></div>
+      </div>
+      ${p.final_payment_due_date ? `<div class="meta">Balance due ${esc(p.final_payment_due_date)}</div>` : ''}
+      ${p.terms_notes ? `<div class="terms"><h3>Terms &amp; Notes</h3>${esc(p.terms_notes)}</div>` : ''}
+      <div class="note">${p.signature_recorded?'Signed agreement recorded.':'Please return the signed agreement to Visual Affect. Contact us directly to request changes.'}</div>
+    </div>`;
+}
+
+async function init() {
+  if (!token) { invalidState(); return; }
+  try {
+    const {data,error}=await supabase.rpc('client_proposal',{p_token:token});
+    if(error || !data || !Number.isSafeInteger(data.quote_revision)){invalidState();return;}
+    renderProposal(data);
+  } catch { invalidState(); }
+}
+
+init();
+</script>
+</body>
+</html>

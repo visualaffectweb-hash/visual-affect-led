@@ -1,0 +1,26 @@
+{
+  "version": "outline-2026-10-30-v1",
+  "currency": "USD",
+  "source": {
+    "libraryFileId": "libfile_b7deb3eaf5a08191a0a3449b07264358",
+    "fileId": "file_00000000f92881fda798db2576843e83",
+    "documentVersion": "1.0",
+    "pages": [9, 12, 18],
+    "sha256": "3c8a55e88ee612c14d91b4cfa64883a2b878e6d0cfc74c4d2ce7eb836bfca83a"
+  },
+  "mmPerFoot": 304.8,
+  "panelWidthMm": 500,
+  "fullPanelHeightMm": 1000,
+  "fillerPanelHeightMm": 500,
+  "fillerThresholdMm": 250,
+  "fullPanelRate": 100,
+  "fillerPanelRate": 50,
+  "riggingBlockPanels": 16,
+  "riggingFirstBlock": 750,
+  "riggingAdditionalBlock": 500,
+  "laborFlat": 1100,
+  "gearBlockPanels": 60,
+  "gearRates": { "laptop": 150, "riser": 750, "processing": 150, "signalDistribution": 150 },
+  "lowFactor": 0.65,
+  "highFactor": 1.25
+}

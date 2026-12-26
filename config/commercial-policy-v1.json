@@ -1,0 +1,18 @@
+{
+  "version": "joe-handoff-2026-11-05-v1",
+  "currency": "USD",
+  "depositPercent": 50,
+  "balanceDaysBeforeLoadIn": 10,
+  "cashCheckAchDiscountPercent": 3,
+  "trailerBase": 2800,
+  "trailerIncludedTechHours": 8,
+  "trailerExtraTechHourly": 75,
+  "audio": 350,
+  "starlink": 100,
+  "laborMinimumHours": 5,
+  "laborOvertimeAfterHours": 12,
+  "laborDoubletimeAfterHours": 14,
+  "laborOvertimeMultiplier": 1.5,
+  "laborDoubletimeMultiplier": 2,
+  "proposalTerms": "A 50% non-refundable deposit is required. The remaining balance is due 10 days before load-in. A 3% discount is available for payment by cash, check, or ACH."
+}
